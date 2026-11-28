@@ -17,9 +17,11 @@ Chaque membre retrouve ici **ce qu'il doit faire**, **sur quelle branche** et **
 | Ordre | Qui | Action | Pourquoi |
 |---|---|---|---|
 | ✅ | Kevin | Pull Request `kevin` → `main` **fusionnée** : nettoyage + sessions sur `main` | — |
-| ✅ | Ivan Jr | **Modèle 1 (régression) sur `main`** : votes dans `votes_regression.parquet` | — |
-| **1** | **Tous** | `git pull origin main` puis `python main.py` et `python -m src.models.regression` | Crée les sessions et les votes du modèle 1 chez chacun |
-| **2** | **Stevy** | Ouvrir la **Pull Request `STEVY` → `main`** (`log_run`, Isolation Forest, Docker, CI) | `log_run` et le vote du modèle 3 sont attendus par Ivan Jr et Mohamed |
+| ✅ | Ivan Jr | **Modèles 1 et 2 + validation Zhang sur `main`** | — |
+| ✅ | Stevy | Pull Request `STEVY` → `main` **fusionnée** (`log_run`, Isolation Forest, Docker, CI) | — |
+| ✅ | Kevin | Branche `kevin` **fusionnée** : lecteur sécurisé Zhang (`src/external_zhang.py`) + filtre des sessions courtes | — |
+| **1** | **Tous** | `git pull origin main`, `pip install -r requirements.txt` (MLflow), puis `python main.py`, `python -m src.models.regression`, `python -m src.models.alerte_precoce`, `python -m src.models.isolation_forest` | Crée les sessions et les 3 fichiers de votes chez chacun |
+| **2** | **Mohamed** | ⭐ Votes des seuils + `fusion.py` | Les 3 autres fichiers de votes sont prêts |
 | **3** | **Chacun** | Sa tâche marquée ⭐ ci-dessous | — |
 
 > ✅ **Décision prise : option D** ([DECISION_SEUIL_CELLULE.md](DECISION_SEUIL_CELLULE.md)) : seuils cellule à deux niveaux (alerte 60 mV / critique 100 mV), **pas de modèle 2 pour la cellule**, validation sur les vraies pannes de Zhang. Les tâches marquées **🅳** viennent de cette décision.
@@ -65,7 +67,7 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 | Étiquettes | aucune (fabriquées par les seuils) | `label` = 1 si véhicule en panne réelle |
 
 - On **ne fusionne pas** les deux datasets (unités, marques et capteurs différents).
-- Zhang : **cellule uniquement** (la température n'y sépare pas les pannes). Utiliser l'écart **moyen**, pas le maximum.
+- Zhang : **cellule uniquement** (la température n'y sépare pas les pannes). Indicateur validé : la **part des sessions au-delà de 60 mV** par véhicule (voir `notebooks/06_validation_cellule_zhang.ipynb`). L'écart moyen sépare bien les marques 1-2 mais ne se transpose pas (niveau normal propre à chaque constructeur) ; un dépassement **isolé** n'est pas un diagnostic (la moitié des véhicules sains en ont).
 - Licence CC BY 4.0 : **citer Zhang et al. 2023** (voir `data/external/LISEZMOI.md`). Les 7 Go de `.pkl` bruts ne vont **jamais** sur GitHub, et ne s'ouvrent **jamais** avec `pickle.load` / `torch.load`.
 
 ---
@@ -76,7 +78,7 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 - [x] Nettoyage : comptage par type d'erreur + tests (`src/cleaning.py`, `tests/test_cleaning.py`)
 - [x] Sessions et features : 22 colonnes, `sessions_features.parquet` (`src/sessions.py`, `tests/test_sessions.py`)
 - [x] Pull Request `kevin` → `main` fusionnée
-- [ ] ⭐ `src/external_zhang.py` (voir plus bas)
+- [x] `src/external_zhang.py` (voir plus bas), fusionné sur `main`
 - [ ] Vérifier les 16 sessions de plus de 12 h (jusqu'à 65 h) : vraie charge ou deux sessions collées ?
 - [ ] Compléter le Table 4 du rapport (lignes retirées par type d'erreur)
 
@@ -90,8 +92,8 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 
 ### 🅳 Dataset Zhang (`src/external_zhang.py`)
 - [x] `data/external/zhang_extraits.parquet` produit (700 582 extraits, 347 véhicules, 55 en panne) et dans le dépôt
-- [ ] Intégrer le script d'export dans `src/external_zhang.py` (lecteur **sécurisé** : `numpy` et `OrderedDict` uniquement), pour que le fichier soit reproductible
-- [ ] Un test : le lecteur refuse un pickle qui appelle une fonction interdite
+- [x] Intégrer le script d'export dans `src/external_zhang.py` (lecteur **sécurisé** : `numpy` et `OrderedDict` uniquement), pour que le fichier soit reproductible
+- [x] Un test : le lecteur refuse un pickle qui appelle une fonction interdite (`tests/test_external_zhang.py`)
 
 ### Ensuite
 - [ ] Aider Ivan Jr sur le tuning des modèles et l'analyse des erreurs
@@ -121,7 +123,8 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 - [ ] Page « Véhicule » : historique des sessions avec le niveau 🟢 / 🟠 / 🔴, filtres par période
 - [ ] Détail d'une session : quelles approches ont voté anomalie, et pourquoi
 - [ ] Page « Véhicule 9 » : évolution de son écart de tension dans le temps
-- [ ] 🅳 Page « Validation sur vraies pannes » : écart moyen en panne vs normaux (Zhang), AUROC par marque, résultats d'Ivan Jr
+- [ ] 🅳 Page « Validation sur vraies pannes » : figures `reports/figures/zhang_*.png` d'Ivan Jr (AUROC par marque, comparaison des règles, position du véhicule 9)
+- [ ] 🅳 Page « Véhicule » : afficher la **part des sessions en alerte cellule** (> 60 mV) avec la ligne repère de **8,4 %** validée sur Zhang
 
 **Livrables :** graphiques, étiquette `label_surchauffe`, fusion par vote, dashboard.
 
@@ -152,13 +155,18 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 - [x] Notebook académique : EDA, fuite de données, déséquilibre, baselines, validation croisée, GridSearch, analyse des erreurs, coefficients et importance par permutation
 - [x] Votes dans `data/processed/votes_alerte_precoce.parquet`, 3 tests (`tests/test_alerte_precoce.py`)
 
-### ⭐ 🅳 Validation cellule sur vraies pannes (`src/models/cellule_zhang.py`) — après le modèle 2
-- [ ] Charger `data/external/zhang_extraits.parquet`, agréger **par véhicule** : écart moyen, 99e percentile, max, nombre d'extraits
-- [ ] Évaluer la règle simple « écart moyen > seuil » : rappel, précision, AUROC, **par marque**
-- [ ] Classifieur Random Forest / XGBoost sur les vraies étiquettes, entraîné sur `split == "train"`, testé sur `split == "test"` (marques 1 et 2 ; marque 3 n'a qu'un dossier `data`)
-- [ ] Signaler les limites : étiquettes par véhicule, ≈ 6× moins d'extraits pour les véhicules en panne, marque 3 non séparée (AUROC 0,57), seuils non transférables aux BAIC
+### ✅ 🅳 Validation cellule sur vraies pannes (`src/models/cellule_zhang.py`, `notebooks/06_validation_cellule_zhang.ipynb`)
+- [x] Agrégation **par véhicule** (347 véhicules, 55 défaillants) : écart moyen, 95e centile, max, part des extraits > 60 mV et > 100 mV
+- [x] AUROC **par marque** : un extrait isolé sépare mal (0,60-0,84) ; au niveau véhicule, `part_sup_60` fonctionne sur les 3 marques (0,69 / 0,86 / 0,78), l'écart moyen échoue sur la marque 3 (0,57)
+- [x] Indicateur fixé à l'avance = règle de l'option D ramenée au véhicule (`part_sup_60`) ; seuil par F2 sur `split == "train"` → **8,4 %** des sessions
+- [x] Test (marques 1-2) : **15 défaillants sur 22**, 3 fausses alertes (précision 83 %), AUROC 0,76 [IC 95 % : 0,60-0,90]
+- [x] Marque 3 (jamais vue) : le classement tient (AUROC 0,78) mais pas le seuil (1/9) → seuil à recaler par flotte
+- [x] « > 60 mV une fois » signale **≈ 50 % des véhicules sains** : une alerte isolée n'est pas un diagnostic
+- [x] BAIC : **véhicule 9 = 11,5 %** des sessions > 60 mV (profil défaillant ; 6,5 % des sains Zhang contre 56,5 % des défaillants font autant), tous les autres < 1 %
+- [x] Pas de classifieur RF/XGBoost : il apprendrait les particularités des marques Zhang et ne se transposerait pas à BAIC ; le but est de **valider l'indicateur** du projet
+- [x] 4 tests (`tests/test_cellule_zhang.py`), 10 graphiques (`reports/figures/zhang_*.png`)
 
-**Livrables :** ✅ modèle 1 · ✅ modèle 2 · tableau des 8 modèles BAIC, meilleur modèle par cible, importance des variables (graphique) + résultats de validation sur vraies pannes (Zhang).
+**Livrables :** ✅ modèle 1 · ✅ modèle 2 · ✅ validation Zhang · tableau des 8 modèles BAIC, meilleur modèle par cible, importance des variables (graphique) + résultats de validation sur vraies pannes (Zhang).
 
 ---
 
@@ -168,7 +176,7 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 
 ### Étape 7 — MLflow et Docker
 - [x] MLflow + `log_run(...)` dans `src/mlops.py` (branche `STEVY`)
-- [ ] ⭐ **Ouvrir la Pull Request `STEVY` → `main`** : Ivan Jr et Mohamed en ont besoin
+- [x] Pull Request `STEVY` → `main` fusionnée
 - [x] `Dockerfile` : installe `requirements.txt` et lance le dashboard (branche `STEVY`)
 - [x] Modèle 3 inscrit dans le **Model Registry** (`isolation_forest`, rechargé à l'identique)
 - [ ] Inscrire aussi les modèles finaux d'Ivan Jr (après son choix des modèles)
@@ -187,7 +195,7 @@ Démarche, hypothèses et résultats : [notebooks/04_modele3_isolation_forest.ip
 - [x] **Évaluation** par anomalies injectées : surchauffe +6 °C → 75 % (seuils 23 %), cellule +30 mV → 93 %, combinée +4 °C et +20 mV → 83 % (seuils 63 %), fausses alarmes 1,5 %
 - [x] **Véhicule 9** : 1ᵉʳ / 20 (14 % de ses sessions), suit sa dégradation de 2021
 - [ ] 🅳 Suivre dans MLflow l'expérience « cellule_zhang » d'Ivan Jr
-- [ ] Signaler à Kevin : `main.py` n'applique pas `filtrer_sessions_courtes` (180 sessions de moins de 10 mesures)
+- [x] Signaler à Kevin : `main.py` n'applique pas `filtrer_sessions_courtes` → corrigé par Kevin (`construire_sessions`)
 
 **Livrables :** modèle 3 évalué, MLflow, Docker, CI GitHub Actions.
 
@@ -201,8 +209,8 @@ Chaque approche écrit **un fichier de votes**, une ligne par session, avec `veh
 |---|---|---|---|---|
 | Seuils (Mohamed) | `data/processed/votes_seuils.parquet` | `vote_seuils_surchauffe`, `vote_seuils_cellule` | les deux | à faire |
 | Modèle 1 (Ivan Jr) | `data/processed/votes_regression.parquet` | `vote_regression_surchauffe`, `vote_regression_cellule` | les deux | ✅ sur `main` |
-| Modèle 2 (Ivan Jr) | `data/processed/votes_alerte_precoce.parquet` | `vote_alerte_precoce_surchauffe` (+ `proba_alerte_precoce`, `ap_evaluable`, `raison_alerte_precoce`) | surchauffe | ✅ branche `IVANJR` |
-| Modèle 3 (Stevy) | `data/processed/votes_isolation_forest.parquet` | `vote_isolation_forest` (+ `if_evaluable`, `score_isolation_forest`, `raison_isolation_forest` pour le dashboard) | les deux (un seul vote) | ✅ branche `STEVY` (PR) |
+| Modèle 2 (Ivan Jr) | `data/processed/votes_alerte_precoce.parquet` | `vote_alerte_precoce_surchauffe` (+ `proba_alerte_precoce`, `ap_evaluable`, `raison_alerte_precoce`) | surchauffe | ✅ sur `main` |
+| Modèle 3 (Stevy) | `data/processed/votes_isolation_forest.parquet` | `vote_isolation_forest` (+ `if_evaluable`, `score_isolation_forest`, `raison_isolation_forest` pour le dashboard) | les deux (un seul vote) | ✅ sur `main` |
 
 Fusion (option D) : **surchauffe = 4 votes** (seuils, modèle 1, modèle 2, modèle 3) · **cellule = 3 votes** (seuils, modèle 1, modèle 3).
 
@@ -210,10 +218,11 @@ Fusion (option D) : **surchauffe = 4 votes** (seuils, modèle 1, modèle 2, mod�
 
 ```
 Kevin ───── sessions_features.parquet ✅ ───────────────► Ivan Jr, Stevy, Mohamed
-Stevy ───── PR STEVY → main (log_run, votes modèle 3) ──► Ivan Jr, Mohamed
-Mohamed ─── label_surchauffe ────────────────────────────► Ivan Jr (modèle 2)
-Ivan Jr + Stevy + Mohamed ── votes ──────────────────────► Mohamed (fusion + dashboard)
-Ivan Jr ─── résultats cellule_zhang ─────────────────────► Mohamed (page validation)
+Stevy ───── PR STEVY → main (log_run, votes modèle 3) ✅ ► Ivan Jr, Mohamed
+Ivan Jr ─── votes modèles 1 et 2 ✅ ─────────────────────► Mohamed (fusion + dashboard)
+Stevy ───── votes modèle 3 ✅ ───────────────────────────► Mohamed (fusion + dashboard)
+Mohamed ─── votes seuils (à faire) ──────────────────────► Mohamed (fusion + dashboard)
+Ivan Jr ─── résultats cellule_zhang ✅ ──────────────────► Mohamed (page validation)
 ```
 
 ## Ordre de travail

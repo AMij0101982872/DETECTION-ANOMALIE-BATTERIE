@@ -17,7 +17,7 @@ Projet 3pH · PIC — Filière Big Data & IA, HESTIM (2026-2027)
 | Fichier | `data/raw/#1.csv … #20.csv` (Git LFS) | `data/external/zhang_extraits.parquet` (10 Mo, dans le dépôt) |
 | Anomalies | Surchauffe **et** cellule | **Cellule uniquement** (la température n'y sépare pas les pannes) |
 
-**Pourquoi on ne les fusionne pas :** unités différentes (session complète vs extrait de 21 min), marques et capteurs différents (écart normal ≈ 41 mV chez BAIC, ≈ 20 mV chez Zhang). Un modèle entraîné sur le mélange apprendrait à reconnaître *le dataset*, pas *la panne*. Le lien entre les deux est **l'indicateur** (écart de tension moyen entre cellules) : validé sur Zhang, appliqué aux BAIC.
+**Pourquoi on ne les fusionne pas :** unités différentes (session complète vs extrait de 21 min), marques et capteurs différents (écart moyen normal ≈ 33 mV chez BAIC, 15 à 29 mV selon la marque chez Zhang). Un modèle entraîné sur le mélange apprendrait à reconnaître *le dataset*, pas *la panne*. Le lien entre les deux est **l'indicateur** (part des sessions où l'écart de tension entre cellules dépasse 60 mV) : validé sur Zhang, appliqué aux BAIC.
 
 ## Les 9 étapes du pipeline (sur BAIC)
 
@@ -25,13 +25,13 @@ Projet 3pH · PIC — Filière Big Data & IA, HESTIM (2026-2027)
 |---|---|---|---|---|
 | 1 | Collecte des données | ✅ Réalisé | `data/raw/` | — |
 | 2 | Fusion et stockage | ✅ Réalisé | `src/data_loading.py` | Kevin |
-| 3 | Contrôle qualité et nettoyage | ✅ Réalisé (branche `kevin`, à fusionner) | `src/quality.py`, `src/cleaning.py` | Kevin |
+| 3 | Contrôle qualité et nettoyage | ✅ Réalisé | `src/quality.py`, `src/cleaning.py` | Kevin |
 | 4 | Analyse exploratoire | 🟠 En cours | `notebooks/` | Mohamed |
-| 5 | Sessions de charge et features | ✅ Réalisé (branche `kevin`, à fusionner) | `src/sessions.py` | Kevin |
-| 6 | Modèles de machine learning | ⬜ À faire | `src/models/` | Ivan Jr, Stevy, Mohamed |
-| 7 | Sauvegarde et intégration (MLflow, Docker) | ⬜ À faire | `Dockerfile`, MLflow | Stevy |
+| 5 | Sessions de charge et features | ✅ Réalisé | `src/sessions.py` | Kevin |
+| 6 | Modèles de machine learning | 🟠 Modèles 1, 2, 3 et validation Zhang ✅ ; seuils et fusion à faire | `src/models/` | Ivan Jr, Stevy, Mohamed |
+| 7 | Sauvegarde et intégration (MLflow, Docker) | ✅ Réalisé | `Dockerfile`, MLflow | Stevy |
 | 8 | Dashboard de supervision | ⬜ À faire | `dashboard/app.py` | Mohamed |
-| 9 | Supervision et amélioration continue | ⬜ À faire | `tests/`, `.github/workflows/`, Evidently | Stevy |
+| 9 | Supervision et amélioration continue | 🟠 Tests et CI ✅ ; Evidently à faire | `tests/`, `.github/workflows/`, Evidently | Stevy |
 
 ## Les 4 approches de détection + fusion par vote
 
@@ -42,11 +42,11 @@ Projet 3pH · PIC — Filière Big Data & IA, HESTIM (2026-2027)
 | Modèle 2 : Alerte précoce — « ça va arriver » | Supervisé | ✅ | ❌ ¹ | `src/models/alerte_precoce.py` |
 | Modèle 3 : Atypique — « cette charge est bizarre » | Non supervisé | ✅ | ✅ | `src/models/isolation_forest.py` |
 | **Fusion par vote** | — | 0-1 normal · 2 à surveiller · 3-4 critique | 3 votes ¹ | `src/models/fusion.py` |
-| Validation sur vraies pannes (Zhang) | Supervisé | — | ✅ ¹ | `src/models/cellule_zhang.py` |
+| Validation sur vraies pannes (Zhang) | Validation de l'indicateur | — | ✅ ¹ | `src/models/cellule_zhang.py` |
 
 ¹ **[Décision sur le seuil de la cellule](DECISION_SEUIL_CELLULE.md) : option D retenue.** À 0,1 V aucune session BAIC n'est anormale, et 90 % des cas à 60 mV viennent du véhicule 9 → deux niveaux (alerte 60 mV / critique 100 mV), pas de modèle 2 pour la cellule, validation sur les vraies pannes de Zhang.
 
-**Résultat clé (Zhang) :** l'écart de tension moyen sépare les véhicules en panne des normaux — AUROC **0,77** (marque 1), **0,90** (marque 2), 0,57 (marque 3). Règle « écart moyen > 40 mV » : 53 % des pannes détectées pour 3 % de fausses alertes. → Utiliser l'écart **moyen**, pas le maximum.
+**Résultat clé (Zhang, [notebook 06](notebooks/06_validation_cellule_zhang.ipynb)) :** la **part des sessions au-delà de 60 mV** (notre règle, ramenée au véhicule) sépare les batteries défaillantes des saines sur les 3 marques — AUROC 0,69 / 0,86 / 0,78. Seuil choisi sur l'apprentissage : **8,4 %** des sessions → sur le test, **15 défaillants sur 22** pour 3 fausses alertes. Une alerte **isolée** n'est pas un diagnostic (« > 60 mV une fois » signale la moitié des véhicules sains). Sur BAIC, le **véhicule 9** (11,5 %) a le profil des défaillants ; tous les autres restent sous 1 %.
 
 ## Démarrer
 
