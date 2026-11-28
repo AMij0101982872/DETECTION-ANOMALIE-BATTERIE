@@ -184,8 +184,8 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 - [x] MLflow + `log_run(...)` dans `src/mlops.py` (branche `STEVY`)
 - [x] Pull Request `STEVY` → `main` fusionnée
 - [x] `Dockerfile` : installe `requirements.txt` et lance le dashboard (branche `STEVY`)
-- [x] Modèle 3 inscrit dans le **Model Registry** (`isolation_forest`, rechargé à l'identique)
-- [ ] ⭐ Inscrire aussi les modèles finaux d'Ivan Jr (choix faits) : `xgboost_temp_max`, `xgboost_ecart_v_max` (modèle 1), `regression_logistique_surchauffe` (modèle 2)
+- [x] Modèle 3 inscrit dans le **Model Registry** (`isolation_forest`, rechargé à l'identique ; v2 sur les sessions filtrées par Kevin)
+- [x] Modèles finaux d'Ivan Jr inscrits : `xgboost_temp_max`, `xgboost_ecart_v_max` (modèle 1), `regression_logistique_surchauffe` (modèle 2), avec leur **seuil de vote** en tag — `python -m src.registry` (après ses scripts), démarche dans [notebooks/05_mlops_registry.ipynb](notebooks/05_mlops_registry.ipynb). Recharger : `src.mlops.charger_modele(nom)` et `src.registry.seuil_vote(nom)`
 
 ### Étape 9 — CI/CD et monitoring
 - [x] `.github/workflows/ci.yml` : à chaque push → installation → `pytest` → build Docker (branche `STEVY`)
