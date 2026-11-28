@@ -134,7 +134,7 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 
 ### Pour tous les modèles
 - [x] Séparation train/test **par véhicule** (`config.TEST_VEHICLES` ; sur Zhang : colonne `split`) — appliquée au modèle 1
-- [ ] Chaque entraînement enregistré dans **MLflow** (avec la fonction `log_run` de Stevy)
+- [x] Chaque entraînement enregistré dans **MLflow** (avec la fonction `log_run` de Stevy) : expériences `regression` (6 runs) et `alerte_precoce` (3 runs)
 
 ### ✅ Modèle 1 — Régression (`src/models/regression.py`, `notebooks/03_modele1_regression.ipynb`) — 6 entraînements
 - [x] Entrées : `courant_moyen`, `soc_debut`, `temp_debut`, `mois`, `duree_min`
@@ -143,7 +143,7 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 - [x] Métriques : MAE, RMSE, R² → `temp_max` : MAE 0,52 °C, R² 0,98 · `ecart_v_max` : MAE 4,9 mV, R² 0,30
 - [x] `vote_sessions` : 1 si (réel − prévu) > 99e percentile des résidus hors-échantillon (1,63 °C / 16,1 mV) → `data/processed/votes_regression.parquet`
 - [x] 3 tests (`tests/test_regression.py`), 9 graphiques (`reports/figures/regression_*.png`)
-- [ ] Enregistrer les runs dans MLflow quand `log_run` (Stevy) sera sur `main` (le code l'appelle déjà automatiquement)
+- [x] Runs enregistrés dans MLflow (`log_run` de Stevy, appelé automatiquement)
 
 ### ✅ Modèle 2 — Alerte précoce (`src/models/alerte_precoce.py`, `notebooks/05_modele2_alerte_precoce.ipynb`) — surchauffe uniquement 🅳
 - [x] Population : sessions > 15 min pas encore > 45 °C à 15 min (30 216 sessions, 295 surchauffes, 1 %) ; déjà > 45 °C à 15 min → vote 1 ; < 15 min → vote 0
@@ -166,7 +166,13 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 - [x] Pas de classifieur RF/XGBoost : il apprendrait les particularités des marques Zhang et ne se transposerait pas à BAIC ; le but est de **valider l'indicateur** du projet
 - [x] 4 tests (`tests/test_cellule_zhang.py`), 10 graphiques (`reports/figures/zhang_*.png`)
 
-**Livrables :** ✅ modèle 1 · ✅ modèle 2 · ✅ validation Zhang · tableau des 8 modèles BAIC, meilleur modèle par cible, importance des variables (graphique) + résultats de validation sur vraies pannes (Zhang).
+### ✅ Synthèse (`notebooks/07_synthese_ivan.ipynb`)
+- [x] Tableau des 9 modèles entraînés + règle de référence, meilleur par cible (`reports/synthese_modeles_ivan.csv`)
+- [x] Importance des variables des 3 modèles retenus (`reports/figures/synthese_importance.png`)
+- [x] Votes par véhicule et accord avec les seuils (`reports/figures/synthese_votes_vehicules.png`), résultats Zhang, choix méthodologiques, limites
+- [ ] Rédiger la partie « Machine learning supervisé » du rapport
+
+**Livrables :** ✅ modèle 1 · ✅ modèle 2 · ✅ validation Zhang · ✅ synthèse · ⬜ partie du rapport.
 
 ---
 
@@ -179,7 +185,7 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 - [x] Pull Request `STEVY` → `main` fusionnée
 - [x] `Dockerfile` : installe `requirements.txt` et lance le dashboard (branche `STEVY`)
 - [x] Modèle 3 inscrit dans le **Model Registry** (`isolation_forest`, rechargé à l'identique)
-- [ ] Inscrire aussi les modèles finaux d'Ivan Jr (après son choix des modèles)
+- [ ] ⭐ Inscrire aussi les modèles finaux d'Ivan Jr (choix faits) : `xgboost_temp_max`, `xgboost_ecart_v_max` (modèle 1), `regression_logistique_surchauffe` (modèle 2)
 
 ### Étape 9 — CI/CD et monitoring
 - [x] `.github/workflows/ci.yml` : à chaque push → installation → `pytest` → build Docker (branche `STEVY`)

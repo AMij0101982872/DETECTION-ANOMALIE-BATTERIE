@@ -1,0 +1,11 @@
+﻿modèle,anomalie,algorithme,métrique de choix,valeur cv,valeur test,retenu
+1 régression,surchauffe,lineaire,MAE (cv),0.73 °C,0.73 °C,
+1 régression,surchauffe,random_forest,MAE (cv),0.56 °C,0.56 °C,
+1 régression,surchauffe,xgboost,MAE (cv),0.52 °C,0.52 °C,✅
+1 régression,cellule,lineaire,MAE (cv),4.98 mV,5.24 mV,
+1 régression,cellule,random_forest,MAE (cv),4.85 mV,4.92 mV,
+1 régression,cellule,xgboost,MAE (cv),4.80 mV,4.92 mV,✅
+2 alerte précoce,surchauffe,regle_temp_15min,PR-AUC (cv),0.300,0.269,
+2 alerte précoce,surchauffe,regression_logistique,PR-AUC (cv),0.833,0.817,✅
+2 alerte précoce,surchauffe,random_forest,PR-AUC (cv),0.779,0.849,
+2 alerte précoce,surchauffe,xgboost,PR-AUC (cv),0.818,0.863,
