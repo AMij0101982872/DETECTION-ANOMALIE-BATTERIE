@@ -21,6 +21,7 @@ COLUMNS = ["vehicle_id", "time", "soc", "pack_v", "current", "cell_v_max", "cell
 TEMP_ALERTE = 45          # °C : surchauffe
 TEMP_CRITIQUE = 48        # °C : 50 °C ne se déclencherait jamais (max observé 49 °C)
 ECART_TENSION_MAX = 0.1   # V : cellule défaillante
+ECART_TENSION_ALERTE = 0.060     # V — option D : alerte cellule (60 mV), critique = ECART_TENSION_MAX
 FENETRE_CONFIRMATION = 3  # mesures consécutives pour confirmer une anomalie
 
 # ---------- Sessions de charge (rapport §3.2) ----------
