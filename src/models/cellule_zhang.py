@@ -15,6 +15,7 @@ le même indicateur et on mesure s'il sépare les véhicules défaillants des v�
 - Protocole : seuil de cette part choisi (F2) sur les véhicules « train » des marques 1 et 2, évalué
   sur leurs véhicules « test » et, à part, sur la marque 3 (jamais vue, autre constructeur).
 - Transposition : les mêmes indicateurs sont calculés pour les 20 véhicules BAIC.
+- Suivi : chaque règle évaluée est un run MLflow de l'expérience « cellule_zhang ».
 
 Les deux datasets ne sont jamais fusionnés : Zhang sert uniquement de référence étiquetée.
 
@@ -25,7 +26,7 @@ import pandas as pd
 from sklearn.metrics import (confusion_matrix, f1_score, fbeta_score, precision_score, recall_score,
                              roc_auc_score)
 
-from src.config import DATA_DIR, RANDOM_STATE, SESSIONS_PARQUET
+from src.config import DATA_DIR, FIGURES_DIR, RANDOM_STATE, SESSIONS_PARQUET
 
 ZHANG_PARQUET = DATA_DIR / "external" / "zhang_extraits.parquet"
 SEUIL_ALERTE_MV = 60      # option D : alerte
@@ -163,6 +164,39 @@ def valider(vehicules, indicateur=INDICATEUR_VALIDE, verbose=True):
     return choix, pd.DataFrame(lignes)
 
 
+def journaliser(choix, resultats, baic=None, figures=()):
+    """Enregistre la validation dans MLflow (expérience « cellule_zhang »), si mlflow est installé.
+
+    Pas de modèle à inscrire : le résultat est une règle (indicateur + seuil). Un run par règle,
+    avec ses métriques sur chaque groupe ; le run de la règle validée porte aussi la position BAIC.
+    """
+    try:
+        from src.mlops import log_run
+    except ImportError:
+        return {}
+    run_ids = {}
+    for regle, d in resultats.groupby("regle", sort=False):
+        metriques = {f"{m}_{g}": float(v) for g, ligne in d.set_index("groupe").iterrows()
+                     for m, v in ligne.items() if m not in ("regle", "indicateur", "seuil")}
+        validee = regle.startswith("validée")
+        if validee:
+            metriques["auroc_apprentissage"] = choix["auroc_apprentissage"]
+            if baic is not None:
+                metriques["baic_vehicules_signales"] = int(baic["ressemble_defaillant"].sum())
+                metriques["baic_part_sup_60_max"] = float(baic[choix["indicateur"]].max())
+        nom_run = "regle_validee" if validee else "comparaison_" + d["indicateur"].iloc[0]
+        if regle.startswith("écart max"):
+            nom_run = f"ecart_max_sup_{int(round(d['seuil'].iloc[0]))}"
+        run_ids[regle] = log_run(
+            experience="cellule_zhang", nom_run=nom_run,
+            params={"regle": regle, "indicateur": d["indicateur"].iloc[0], "seuil": float(d["seuil"].iloc[0]),
+                    "beta": BETA, "marques_apprentissage": MARQUES_APPRENTISSAGE,
+                    "marque_externe": MARQUE_EXTERNE},
+            metriques=metriques, artefacts=[str(f) for f in figures if f.exists()] if validee else None,
+            tags={"membre": "Ivan Jr", "anomalie": "cellule", "dataset": "Zhang et al. 2023"})
+    return run_ids
+
+
 def positionner_baic(baic, choix):
     """Applique la règle retenue sur Zhang aux 20 véhicules BAIC."""
     baic = baic.copy()
@@ -184,3 +218,7 @@ if __name__ == "__main__":
     baic = positionner_baic(vehicules_baic(pd.read_parquet(SESSIONS_PARQUET)), choix)
     print("\n=== Véhicules BAIC (règle retenue sur Zhang) ===")
     print(baic.round(3).head(8).to_string(index=False))
+
+    run_ids = journaliser(choix, resultats, baic, sorted(FIGURES_DIR.glob("zhang_*.png")))
+    if run_ids:
+        print(f"\n{len(run_ids)} runs enregistrés dans MLflow (expérience « cellule_zhang »)")

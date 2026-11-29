@@ -20,9 +20,25 @@ Chaque membre retrouve ici **ce qu'il doit faire**, **sur quelle branche** et **
 | ✅ | Ivan Jr | **Modèles 1 et 2 + validation Zhang sur `main`** | — |
 | ✅ | Stevy | Pull Request `STEVY` → `main` **fusionnée** (`log_run`, Isolation Forest, Docker, CI) | — |
 | ✅ | Kevin | Branche `kevin` **fusionnée** : lecteur sécurisé Zhang (`src/external_zhang.py`) + filtre des sessions courtes | — |
-| **1** | **Tous** | `git pull origin main`, `pip install -r requirements.txt` (MLflow), puis `python main.py`, `python -m src.models.regression`, `python -m src.models.alerte_precoce`, `python -m src.models.isolation_forest` | Crée les sessions et les 3 fichiers de votes chez chacun |
-| **2** | **Mohamed** | ⭐ Votes des seuils + `fusion.py` | Les 3 autres fichiers de votes sont prêts |
-| **3** | **Chacun** | Sa tâche marquée ⭐ ci-dessous | — |
+| ✅ | Stevy | Pull Request #4 **fusionnée** : modèles d'Ivan Jr au Model Registry (`src/registry.py`) | — |
+| ✅ | Mohamed | Branche `MOHAMED` **fusionnée** : exploration, seuils, fusion par vote, dashboard | — |
+| **1** | **Tous** | `git pull origin main`, `pip install -r requirements.txt` (**Streamlit ≥ 1.50** pour le dashboard), puis la chaîne complète ci-dessous | Crée les sessions, les 4 fichiers de votes et la fusion chez chacun |
+| **2** | **Chacun** | Sa **partie du rapport** + les dernières tâches ⬜ ci-dessous | Le code est terminé |
+| **3** | **Stevy** | Bonus Evidently | — |
+
+Chaîne complète (dans cet ordre) :
+
+```bash
+python main.py                          # sessions
+python -m src.models.seuils             # votes des seuils (Mohamed)
+python -m src.models.regression         # modèle 1 (Ivan Jr)
+python -m src.models.alerte_precoce     # modèle 2 (Ivan Jr)
+python -m src.models.isolation_forest   # modèle 3 (Stevy)
+python -m src.models.fusion             # fusion par vote → resultats_sessions.parquet
+python -m src.models.cellule_zhang      # validation Zhang (MLflow « cellule_zhang »)
+python -m src.registry                  # Model Registry (Stevy)
+streamlit run dashboard/app.py          # dashboard
+```
 
 > ✅ **Décision prise : option D** ([DECISION_SEUIL_CELLULE.md](DECISION_SEUIL_CELLULE.md)) : seuils cellule à deux niveaux (alerte 60 mV / critique 100 mV), **pas de modèle 2 pour la cellule**, validation sur les vraies pannes de Zhang. Les tâches marquées **🅳** viennent de cette décision.
 
@@ -103,30 +119,32 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 
 ## 🟩 Mohamed — Analyse, seuils, vote, dashboard (branche `MOHAMED`)
 
-### Étape 4 — Analyse exploratoire (`notebooks/02_exploration.ipynb`)
-- [ ] ⭐ Distribution de `temp_max`, `ecart_v_moyen` et `ecart_v_max` par session : histogrammes, percentiles 99 % et 99,9 % (justifie 45/48 °C et 60/100 mV)
-- [ ] Température selon le mois (effet été/hiver) et selon le courant
-- [ ] Comparaison des 20 véhicules (boxplots) — montrer que le **véhicule 9** se détache sur l'écart de tension
-- [ ] Graphiques enregistrés dans `reports/figures/` pour le rapport
+### ✅ Étape 4 — Analyse exploratoire (`notebooks/02_exploration.ipynb`)
+- [x] ⭐ Distribution de `temp_max`, `ecart_v_moyen` et `ecart_v_max` par session : histogrammes, percentiles 99 % et 99,9 % (justifie 45/48 °C et 60/100 mV)
+- [x] Température selon le mois (effet été/hiver) et selon le courant
+- [x] Comparaison des 20 véhicules (boxplots) — montrer que le **véhicule 9** se détache sur l'écart de tension
+- [x] Graphiques enregistrés dans `reports/figures/` pour le rapport (`01_` à `06_*.png`)
 
-### Seuils et vote (`src/models/seuils.py`, `src/models/fusion.py`)
-- [ ] Coder `vote_sessions(sessions)` **par anomalie** :
+### ✅ Seuils et vote (`src/models/seuils.py`, `src/models/fusion.py`)
+- [x] Coder `vote_sessions(sessions)` **par anomalie** :
   - surchauffe : alerte si `temp_max` > 45, critique si ≥ 48
-  - 🅳 cellule : alerte si `ecart_v_max` > 60 mV, critique si > 100 mV (tester aussi `ecart_v_moyen`)
-- [ ] Produire l'**étiquette** pour Ivan Jr : colonne `label_surchauffe` (🅳 plus besoin de `label_cellule`)
-- [ ] ⭐ 🅳 Adapter `fusion.py` : vote par anomalie, **4 votes pour la surchauffe, 3 pour la cellule**, en lisant les fichiers de votes (voir « Contrat des votes » plus bas). Le modèle 1 est **déjà disponible**.
-- [ ] `config.py` : ajouter `ECART_TENSION_ALERTE = 0.06` (prévenir le groupe)
+  - 🅳 cellule : alerte si `ecart_v_max` > 60 mV, critique si > 100 mV
+- [x] Produire l'**étiquette** pour Ivan Jr : colonne `label_surchauffe`
+- [x] ⭐ 🅳 `fusion.py` : vote par anomalie, **4 votes pour la surchauffe, 3 pour la cellule**, garde-fou critique, score par véhicule → `data/processed/resultats_sessions.parquet`. Résultat : 30 345 sessions normales, 288 à surveiller, 222 critiques ; **véhicule 9 en tête** (8,8 % de sessions critiques)
+- [x] `config.py` : `ECART_TENSION_ALERTE = 0.060`
 
-### Étape 8 — Dashboard (`dashboard/app.py`, lancer avec `streamlit run dashboard/app.py`)
-- [ ] Commencer avec des **votes fictifs**, brancher les vrais résultats ensuite
-- [ ] Page « Flotte » : classement des 20 véhicules par score 0-100
-- [ ] Page « Véhicule » : historique des sessions avec le niveau 🟢 / 🟠 / 🔴, filtres par période
-- [ ] Détail d'une session : quelles approches ont voté anomalie, et pourquoi
-- [ ] Page « Véhicule 9 » : évolution de son écart de tension dans le temps
-- [ ] 🅳 Page « Validation sur vraies pannes » : figures `reports/figures/zhang_*.png` d'Ivan Jr (AUROC par marque, comparaison des règles, position du véhicule 9)
-- [ ] 🅳 Page « Véhicule » : afficher la **part des sessions en alerte cellule** (> 60 mV) avec la ligne repère de **8,4 %** validée sur Zhang
+### ✅ Étape 8 — Dashboard (`dashboard/app.py`, lancer avec `streamlit run dashboard/app.py`)
+- [x] Couche données séparée (`dashboard/donnees.py`) et tests (`tests/test_dashboard.py`, `tests/test_app.py`)
+- [x] Page « Flotte » : classement des 20 véhicules
+- [x] Page « Véhicule » : historique des sessions avec le niveau 🟢 / 🟠 / 🔴, filtres par période (véhicule 9 par défaut, évolution dans le temps)
+- [x] Page « Session » : quelles approches ont voté anomalie, et pourquoi
+- [x] 🅳 Page « Validation » : figures `reports/figures/zhang_*.png` d'Ivan Jr
+- [x] 🅳 Part des sessions en alerte cellule (> 60 mV) avec la ligne repère de **8,4 %** validée sur Zhang
 
-**Livrables :** graphiques, étiquette `label_surchauffe`, fusion par vote, dashboard.
+### Ensuite
+- [ ] Rédiger la partie « Exploration, seuils, fusion et dashboard » du rapport (étapes 4 et 8)
+
+**Livrables :** ✅ graphiques · ✅ étiquette `label_surchauffe` · ✅ fusion par vote · ✅ dashboard · ⬜ partie du rapport.
 
 ---
 
@@ -164,15 +182,16 @@ git pull origin main                  # récupérer ce que les autres ont déjà
 - [x] « > 60 mV une fois » signale **≈ 50 % des véhicules sains** : une alerte isolée n'est pas un diagnostic
 - [x] BAIC : **véhicule 9 = 11,5 %** des sessions > 60 mV (profil défaillant ; 6,5 % des sains Zhang contre 56,5 % des défaillants font autant), tous les autres < 1 %
 - [x] Pas de classifieur RF/XGBoost : il apprendrait les particularités des marques Zhang et ne se transposerait pas à BAIC ; le but est de **valider l'indicateur** du projet
-- [x] 4 tests (`tests/test_cellule_zhang.py`), 10 graphiques (`reports/figures/zhang_*.png`)
+- [x] 5 tests (`tests/test_cellule_zhang.py`), 10 graphiques (`reports/figures/zhang_*.png`)
+- [x] Suivi **MLflow** : expérience `cellule_zhang`, 4 runs (règle validée + 3 règles de comparaison), métriques par groupe, figures jointes au run `regle_validee`
 
 ### ✅ Synthèse (`notebooks/07_synthese_ivan.ipynb`)
 - [x] Tableau des 9 modèles entraînés + règle de référence, meilleur par cible (`reports/synthese_modeles_ivan.csv`)
 - [x] Importance des variables des 3 modèles retenus (`reports/figures/synthese_importance.png`)
 - [x] Votes par véhicule et accord avec les seuils (`reports/figures/synthese_votes_vehicules.png`), résultats Zhang, choix méthodologiques, limites
-- [ ] Rédiger la partie « Machine learning supervisé » du rapport
+- [x] Rédiger la partie « Machine learning supervisé » du rapport : [reports/rapport/partie_ml_supervise_ivan.docx](reports/rapport/partie_ml_supervise_ivan.docx) (chapitre 6, Tables 10-13, Figures 5-9, référence [10] Zhang ; régénérer : `python reports/rapport/creer_partie_ml.py .`)
 
-**Livrables :** ✅ modèle 1 · ✅ modèle 2 · ✅ validation Zhang · ✅ synthèse · ⬜ partie du rapport.
+**Livrables :** ✅ modèle 1 · ✅ modèle 2 · ✅ validation Zhang · ✅ synthèse · ✅ partie du rapport (à relire par l'équipe).
 
 ---
 
@@ -200,7 +219,8 @@ Démarche, hypothèses et résultats : [notebooks/04_modele3_isolation_forest.ip
 - [x] Votes dans `data/processed/votes_isolation_forest.parquet` (voir « Contrat des votes »)
 - [x] **Évaluation** par anomalies injectées : surchauffe +6 °C → 75 % (seuils 23 %), cellule +30 mV → 93 %, combinée +4 °C et +20 mV → 83 % (seuils 63 %), fausses alarmes 1,5 %
 - [x] **Véhicule 9** : 1ᵉʳ / 20 (14 % de ses sessions), suit sa dégradation de 2021
-- [ ] 🅳 Suivre dans MLflow l'expérience « cellule_zhang » d'Ivan Jr
+- [ ] 🅳 Suivre dans MLflow l'expérience « cellule_zhang » d'Ivan Jr (✅ disponible : `python -m src.models.cellule_zhang` crée 4 runs)
+- [ ] Rédiger la partie « Isolation Forest et MLOps » du rapport (étapes 7 et 9)
 - [x] Signaler à Kevin : `main.py` n'applique pas `filtrer_sessions_courtes` → corrigé par Kevin (`construire_sessions`)
 
 **Livrables :** modèle 3 évalué, MLflow, Docker, CI GitHub Actions.
@@ -213,7 +233,7 @@ Chaque approche écrit **un fichier de votes**, une ligne par session, avec `veh
 
 | Approche | Fichier | Colonnes de vote | Anomalies | Statut |
 |---|---|---|---|---|
-| Seuils (Mohamed) | `data/processed/votes_seuils.parquet` | `vote_seuils_surchauffe`, `vote_seuils_cellule` | les deux | à faire |
+| Seuils (Mohamed) | `data/processed/votes_seuils.parquet` | `vote_seuils_surchauffe`, `vote_seuils_cellule` | les deux | ✅ sur `main` |
 | Modèle 1 (Ivan Jr) | `data/processed/votes_regression.parquet` | `vote_regression_surchauffe`, `vote_regression_cellule` | les deux | ✅ sur `main` |
 | Modèle 2 (Ivan Jr) | `data/processed/votes_alerte_precoce.parquet` | `vote_alerte_precoce_surchauffe` (+ `proba_alerte_precoce`, `ap_evaluable`, `raison_alerte_precoce`) | surchauffe | ✅ sur `main` |
 | Modèle 3 (Stevy) | `data/processed/votes_isolation_forest.parquet` | `vote_isolation_forest` (+ `if_evaluable`, `score_isolation_forest`, `raison_isolation_forest` pour le dashboard) | les deux (un seul vote) | ✅ sur `main` |
@@ -227,16 +247,18 @@ Kevin ───── sessions_features.parquet ✅ ─────────�
 Stevy ───── PR STEVY → main (log_run, votes modèle 3) ✅ ► Ivan Jr, Mohamed
 Ivan Jr ─── votes modèles 1 et 2 ✅ ─────────────────────► Mohamed (fusion + dashboard)
 Stevy ───── votes modèle 3 ✅ ───────────────────────────► Mohamed (fusion + dashboard)
-Mohamed ─── votes seuils (à faire) ──────────────────────► Mohamed (fusion + dashboard)
-Ivan Jr ─── résultats cellule_zhang ✅ ──────────────────► Mohamed (page validation)
+Mohamed ─── votes seuils ✅ ─────────────────────────────► Mohamed (fusion + dashboard)
+Ivan Jr ─── résultats cellule_zhang ✅ ──────────────────► Mohamed (page validation) ✅
+Ivan Jr ─── modèles finaux ✅ ───────────────────────────► Stevy (Model Registry) ✅
+Tous ────── parties du rapport ⬜ ───────────────────────► rapport final
 ```
 
 ## Ordre de travail
 
 | Phase | Kevin | Mohamed | Ivan Jr | Stevy |
 |---|---|---|---|---|
-| **1. Maintenant** | `external_zhang.py`, sessions > 12 h | Analyse exploratoire, vote des seuils | ✅ Modèle 1 · Modèle 2 | PR `STEVY` → `main`, votes du modèle 3 |
-| **2. Votes disponibles** | Aide Ivan Jr, rapport | Fusion des votes, début dashboard | Validation cellule sur Zhang | Registry MLflow, véhicule 9 |
-| **3. Intégration** | Rapport (données) | Fusion des votes, dashboard final | Rapport + choix des modèles | Registry MLflow, Docker final, Evidently |
+| **1. Code** ✅ | Nettoyage, sessions, `external_zhang.py` | Exploration, seuils, fusion, dashboard | Modèles 1 et 2, validation Zhang, synthèse | Modèle 3, MLflow, Registry, Docker, CI |
+| **2. Maintenant : rapport** | Sessions > 12 h, Table 4, partie « Données » | Partie « Exploration, seuils, fusion, dashboard » | Partie « ML supervisé » | Partie « Isolation Forest et MLOps », Evidently |
+| **3. Final** | Relecture croisée, introduction, conclusion, assemblage du rapport | | | |
 
 Point d'équipe **une fois par semaine** : où en est chacun, qui est bloqué.

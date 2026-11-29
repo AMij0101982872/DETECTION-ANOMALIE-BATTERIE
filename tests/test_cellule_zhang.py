@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from src.models.cellule_zhang import (agreger, evaluer_regle, groupes, positionner_baic, valider,
                                       vehicules_baic, vehicules_zhang)
@@ -56,3 +57,21 @@ def test_validation_detecte_les_defaillants_et_transpose_sur_baic():
     baic = positionner_baic(vehicules_baic(sessions), choix).set_index("vehicle_id")
     assert baic.loc[2, "ressemble_defaillant"] and not baic.loc[1, "ressemble_defaillant"]
     assert abs(baic.loc[2, "part_sup_60"] - 0.3) < 1e-9
+
+
+def test_journalisation_mlflow(tmp_path, monkeypatch):
+    mlflow = pytest.importorskip("mlflow")
+    from src import mlops
+    from src.models.cellule_zhang import journaliser
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}")
+    monkeypatch.setattr(mlops, "ARTIFACTS_DIR", tmp_path / "mlartifacts")
+
+    choix, resultats = valider(vehicules_zhang(_extraits()), verbose=False)
+    run_ids = journaliser(choix, resultats)
+    assert len(run_ids) == 4
+    runs = mlflow.search_runs(experiment_names=["cellule_zhang"])
+    assert set(runs["tags.mlflow.runName"]) == {"regle_validee", "comparaison_ecart_moyen",
+                                                 "ecart_max_sup_60", "ecart_max_sup_100"}
+    validee = runs[runs["tags.mlflow.runName"] == "regle_validee"].iloc[0]
+    assert validee["params.indicateur"] == "part_sup_60"
+    assert validee["metrics.rappel_test"] >= 0.8

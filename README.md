@@ -26,11 +26,11 @@ Projet 3pH · PIC — Filière Big Data & IA, HESTIM (2026-2027)
 | 1 | Collecte des données | ✅ Réalisé | `data/raw/` | — |
 | 2 | Fusion et stockage | ✅ Réalisé | `src/data_loading.py` | Kevin |
 | 3 | Contrôle qualité et nettoyage | ✅ Réalisé | `src/quality.py`, `src/cleaning.py` | Kevin |
-| 4 | Analyse exploratoire | 🟠 En cours | `notebooks/` | Mohamed |
+| 4 | Analyse exploratoire | ✅ Réalisé | `notebooks/02_exploration.ipynb` | Mohamed |
 | 5 | Sessions de charge et features | ✅ Réalisé | `src/sessions.py` | Kevin |
-| 6 | Modèles de machine learning | 🟠 Modèles 1, 2, 3 et validation Zhang ✅ ; seuils et fusion à faire | `src/models/` | Ivan Jr, Stevy, Mohamed |
-| 7 | Sauvegarde et intégration (MLflow, Docker) | ✅ Réalisé | `Dockerfile`, MLflow | Stevy |
-| 8 | Dashboard de supervision | ⬜ À faire | `dashboard/app.py` | Mohamed |
+| 6 | Modèles de machine learning | ✅ Seuils, modèles 1, 2, 3, fusion par vote, validation Zhang | `src/models/` | Ivan Jr, Stevy, Mohamed |
+| 7 | Sauvegarde et intégration (MLflow, Model Registry, Docker) | ✅ Réalisé | `src/mlops.py`, `src/registry.py`, `Dockerfile` | Stevy |
+| 8 | Dashboard de supervision | ✅ Réalisé (Flotte, Véhicule, Session, Validation) | `dashboard/` | Mohamed |
 | 9 | Supervision et amélioration continue | 🟠 Tests et CI ✅ ; Evidently à faire | `tests/`, `.github/workflows/`, Evidently | Stevy |
 
 ## Les 4 approches de détection + fusion par vote
@@ -62,13 +62,23 @@ python main.py                          # fusion → nettoyage → sessions (cr�
 python -m pytest                        # tests
 ```
 
-Autres commandes :
+Chaîne complète de détection (dans cet ordre) :
 
 ```bash
-python -m src.quality                   # rapport qualité par véhicule
-python -m src.models.seuils             # résumé des anomalies par seuils
-streamlit run dashboard/app.py          # dashboard
+python -m src.models.seuils             # votes des seuils
+python -m src.models.regression         # modèle 1 (+ MLflow)
+python -m src.models.alerte_precoce     # modèle 2 (+ MLflow)
+python -m src.models.isolation_forest   # modèle 3 (+ MLflow)
+python -m src.models.fusion             # fusion par vote → resultats_sessions.parquet
+python -m src.models.cellule_zhang      # validation sur vraies pannes (+ MLflow)
+python -m src.registry                  # modèles finaux au Model Registry
+streamlit run dashboard/app.py          # dashboard (Streamlit ≥ 1.50)
+mlflow ui --backend-store-uri sqlite:///mlflow.db   # suivi des expériences
 ```
+
+Autre commande : `python -m src.quality` (rapport qualité par véhicule).
+
+**Résultat de la fusion :** sur 30 855 sessions, 30 345 normales, 288 à surveiller, 222 critiques ; le **véhicule 9** est en tête (8,8 % de sessions critiques).
 
 Lire les données dans Python :
 
