@@ -7,6 +7,6 @@ jupyter
 scikit-learn
 xgboost
 mlflow
-streamlit
+streamlit>=1.50  # width="stretch" du dashboard
 evidently
 pytest
