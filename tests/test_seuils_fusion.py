@@ -2,7 +2,9 @@
 import pandas as pd
 
 from src.cleaning import nettoyer
-from src.models.fusion import fusionner
+import pytest
+
+from src.models.fusion import charger_votes, fusionner, score_vehicules
 from src.models.seuils import detecter_mesures
 from src.models.seuils import detecter_mesures, vote_sessions
 
@@ -41,12 +43,6 @@ def test_nettoyage_retire_erreurs_capteur():
     assert len(nettoyer(df)) == 2
 
 
-def test_fusion_niveaux():
-    s = pd.DataFrame({"vote_seuils": [0, 1, 1], "vote_regression": [0, 1, 1],
-                      "vote_alerte_precoce": [0, 0, 1], "vote_isolation_forest": [1, 0, 0]})
-    assert fusionner(s)["niveau_alerte"].tolist() == ["normal", "à surveiller", "critique"]
-
-
 def _sessions(temps, ecarts_v):
     n = len(temps)
     return pd.DataFrame({"vehicle_id": [1] * n, "session_id": range(n),
@@ -77,3 +73,63 @@ def test_contrat_une_ligne_par_session():
     assert len(v) == len(s) and v["session_id"].is_unique
     assert {"vehicle_id", "session_id", "vote_seuils_surchauffe",
             "vote_seuils_cellule"} <= set(v.columns)
+
+
+def _votes(**cols):
+    n = len(next(iter(cols.values())))
+    base = {"vehicle_id": [1] * n, "session_id": list(range(n)),
+            "vote_seuils_surchauffe": [0] * n, "critique_seuils_surchauffe": [0] * n,
+            "vote_seuils_cellule": [0] * n, "critique_seuils_cellule": [0] * n,
+            "vote_regression_surchauffe": [0] * n, "vote_regression_cellule": [0] * n,
+            "vote_alerte_precoce_surchauffe": [0] * n,
+            "vote_isolation_forest": [0] * n, "raison_isolation_forest": [None] * n}
+    base.update(cols)
+    return pd.DataFrame(base)
+
+
+def test_fusion_niveaux_surchauffe():
+    r = fusionner(_votes(vote_seuils_surchauffe=[0, 1, 1, 1],
+                         vote_regression_surchauffe=[0, 0, 1, 1],
+                         vote_alerte_precoce_surchauffe=[0, 0, 0, 1]))
+    assert r["nb_votes_surchauffe"].tolist() == [0, 1, 2, 3]
+    assert r["niveau_alerte"].tolist() == ["normal", "normal", "à surveiller", "critique"]
+
+
+def test_fusion_niveaux_cellule_sur_3_votes():
+    r = fusionner(_votes(vote_seuils_cellule=[1, 1, 1],
+                         vote_regression_cellule=[0, 1, 1],
+                         vote_isolation_forest=[0, 0, 1],
+                         raison_isolation_forest=[None, None, "cellule"]))
+    assert r["niveau_cellule"].tolist() == ["normal", "à surveiller", "critique"]
+
+
+def test_isolation_forest_reparti_selon_sa_raison():
+    r = fusionner(_votes(vote_isolation_forest=[1, 1, 1],
+                         raison_isolation_forest=["cellule", "température", "montée rapide"]))
+    assert r["vote_if_cellule"].tolist() == [1, 0, 0]
+    assert r["vote_if_surchauffe"].tolist() == [0, 1, 1]
+
+
+def test_critique_seuils_impose_critique():
+    r = fusionner(_votes(vote_seuils_surchauffe=[1], critique_seuils_surchauffe=[1]))
+    assert r["nb_votes_surchauffe"].item() == 1
+    assert r["niveau_alerte"].item() == "critique"
+
+
+def test_niveau_global_est_le_pire_des_deux():
+    r = fusionner(_votes(vote_seuils_cellule=[1], vote_regression_cellule=[1]))
+    assert r["niveau_surchauffe"].item() == "normal"
+    assert r["niveau_alerte"].item() == "à surveiller"
+
+
+def test_score_vehicules_trie_par_part_critique():
+    r = fusionner(_votes(vehicle_id=[1, 1, 2, 2],
+                         vote_seuils_surchauffe=[1, 1, 0, 0],
+                         critique_seuils_surchauffe=[1, 0, 0, 0]))
+    s = score_vehicules(r)
+    assert s.index[0] == 1 and s.loc[1, "pct_critique"] == 50.0
+
+
+def test_charger_votes_fichier_manquant(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        charger_votes(tmp_path)

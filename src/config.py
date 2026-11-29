@@ -36,3 +36,4 @@ RANDOM_STATE = 42
 # ---------- Fusion par vote (rapport §3.6) ----------
 # 0-1 vote : normal · 2 votes : à surveiller · 3-4 votes : critique
 NIVEAUX_ALERTE = {0: "normal", 1: "normal", 2: "à surveiller", 3: "critique", 4: "critique"}
+NIVEAUX_ALERTE_CELLULE = {0: "normal", 1: "normal", 2: "à surveiller", 3: "critique"}  # option D : 3 votes
